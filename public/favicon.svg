@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="adomiGrad" x1="14" y1="104" x2="106" y2="18" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B2846" />
+      <stop offset="52%" stop-color="#0097DB" />
+      <stop offset="100%" stop-color="#06D6A0" />
+    </linearGradient>
+    <linearGradient id="adomiLegRight" x1="60" y1="20" x2="104" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00A4E4" />
+      <stop offset="100%" stop-color="#06D6A0" />
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" rx="28" fill="#FFFFFF" />
+  <!-- Estructura A + Pies redondeados -->
+  <path
+    d="M46 86 L39 98 C36.5 102.5 32 104 26.5 104 C19.5 104 15.5 98 18.8 91.5 L51.5 22 C55 14.8 65 14.8 68.5 22 L101.2 91.5 C104.5 98 100.5 104 93.5 104 C88 104 83.5 102.5 81 98 L74 86"
+    stroke="url(#adomiGrad)"
+    stroke-width="7.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Techo de casa -->
+  <path
+    d="M17 56 L60 25 L103 56"
+    stroke="url(#adomiLegRight)"
+    stroke-width="7.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Cruz médica central redondeada -->
+  <path
+    d="M54 47 C54 44.8 55.8 43 58 43 H62 C64.2 43 66 44.8 66 47 V57 H76 C78.2 57 80 58.8 80 61 V65 C80 67.2 78.2 69 76 69 H66 V79 C66 81.2 64.2 83 62 83 H58 C55.8 83 54 81.2 54 79 V69 H44 C41.8 69 40 67.2 40 65 V61 C40 58.8 41.8 57 44 57 H54 V47 Z"
+    stroke="url(#adomiGrad)"
+    stroke-width="6.5"
+    stroke-linejoin="round"
+  />
+</svg>
