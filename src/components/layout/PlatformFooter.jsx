@@ -15,6 +15,10 @@ export function PlatformFooter() {
     setActiveModule,
     setPatientScreen,
     setDoctorViewMode,
+    setClinicViewMode,
+    setAmbulanceViewMode,
+    openClinicsDirectory,
+    openAmbulancesDirectory,
   } = usePlatform();
 
   return (
@@ -86,6 +90,56 @@ export function PlatformFooter() {
                   className="hover:text-white hover:underline"
                 >
                   Escritorio del Médico + Recetas IA PDF
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    openClinicsDirectory();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="hover:text-white hover:underline"
+                >
+                  Clínicas Privadas Verificadas
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    openAmbulancesDirectory();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="hover:text-white hover:underline"
+                >
+                  Ambulancias Privadas (Llamada 1 toque)
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveModule('clinic');
+                    setClinicViewMode('dashboard');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="hover:text-white hover:underline"
+                >
+                  Panel de Clínica (Equipo y Cupos)
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveModule('ambulance');
+                    setAmbulanceViewMode('dashboard');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="hover:text-white hover:underline"
+                >
+                  Panel de Ambulancia (Switch en vivo)
                 </button>
               </li>
               <li>

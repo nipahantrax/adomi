@@ -11,6 +11,19 @@ import {
   PLATFORM_WHATSAPP_NUMBER,
   MODALITIES,
 } from '../data/platformData';
+import {
+  INITIAL_CLINICS,
+  INITIAL_CLINIC_DOCTORS,
+  INITIAL_AMBULANCES,
+  INITIAL_ENTITY_PLANS,
+  INITIAL_CONTACT_EVENTS,
+  INITIAL_LEGAL_CONFIG,
+} from '../data/clinicsAmbulancesData';
+import {
+  validateClinicDoctorCapacity,
+  buildContactEventRecord,
+  createElectronicContractAuditStamp,
+} from '../services/expansionActions';
 
 const STORAGE_KEY = 'adomi_master_system_v3';
 
@@ -126,6 +139,43 @@ export function PlatformProvider({ children }) {
 
   // Datos vivos del ecosistema
   const [doctors, setDoctors] = useState(saved?.doctors || INITIAL_DOCTORS);
+  const [clinics, setClinics] = useState(saved?.clinics || INITIAL_CLINICS);
+  const [clinicDoctors, setClinicDoctors] = useState(
+    saved?.clinicDoctors || INITIAL_CLINIC_DOCTORS
+  );
+  const [ambulances, setAmbulances] = useState(saved?.ambulances || INITIAL_AMBULANCES);
+  const [entityPlans, setEntityPlans] = useState(
+    saved?.entityPlans || INITIAL_ENTITY_PLANS
+  );
+  const [contactEvents, setContactEvents] = useState(
+    saved?.contactEvents || INITIAL_CONTACT_EVENTS
+  );
+  const [legalConfig, setLegalConfig] = useState(
+    saved?.legalConfig || INITIAL_LEGAL_CONFIG
+  );
+  const [entityDisclaimerAccepted, setEntityDisclaimerAccepted] = useState(
+    saved?.entityDisclaimerAccepted || false
+  );
+
+  // Navegación aditiva para Clínicas y Ambulancias
+  const [selectedClinicId, setSelectedClinicId] = useState(
+    saved?.selectedClinicId || INITIAL_CLINICS[0].id
+  );
+  const [selectedAmbulanceId, setSelectedAmbulanceId] = useState(
+    saved?.selectedAmbulanceId || INITIAL_AMBULANCES[0].id
+  );
+  const [clinicViewMode, setClinicViewMode] = useState('dashboard'); // 'dashboard' | 'onboarding'
+  const [clinicTab, setClinicTab] = useState('inicio'); // 'inicio' | 'equipo' | 'clinica' | 'suscripcion'
+  const [activeClinicAccountId, setActiveClinicAccountId] = useState(
+    saved?.activeClinicAccountId || INITIAL_CLINICS[0].id
+  );
+  const [ambulanceViewMode, setAmbulanceViewMode] = useState('dashboard'); // 'dashboard' | 'onboarding'
+  const [ambulanceTab, setAmbulanceTab] = useState('inicio'); // 'inicio' | 'unidad' | 'suscripcion'
+  const [activeAmbulanceAccountId, setActiveAmbulanceAccountId] = useState(
+    saved?.activeAmbulanceAccountId || INITIAL_AMBULANCES[0].id
+  );
+  const [entityLegalModal, setEntityLegalModal] = useState(null);
+  const [alliedAmbulancesModalCityId, setAlliedAmbulancesModalCityId] = useState(null);
   const [familyPacks, setFamilyPacks] = useState(saved?.familyPacks || INITIAL_FAMILY_PACKS);
   const [b2bAllies, setB2bAllies] = useState(saved?.b2bAllies || INITIAL_B2B_ALLIES);
   const [prescriptions, setPrescriptions] = useState(
@@ -186,6 +236,17 @@ export function PlatformProvider({ children }) {
           legalIntermediaryAccepted,
           favoriteDoctorIds,
           doctors,
+          clinics,
+          clinicDoctors,
+          ambulances,
+          entityPlans,
+          contactEvents,
+          legalConfig,
+          entityDisclaimerAccepted,
+          selectedClinicId,
+          selectedAmbulanceId,
+          activeClinicAccountId,
+          activeAmbulanceAccountId,
           familyPacks,
           b2bAllies,
           prescriptions,
@@ -210,6 +271,17 @@ export function PlatformProvider({ children }) {
     legalIntermediaryAccepted,
     favoriteDoctorIds,
     doctors,
+    clinics,
+    clinicDoctors,
+    ambulances,
+    entityPlans,
+    contactEvents,
+    legalConfig,
+    entityDisclaimerAccepted,
+    selectedClinicId,
+    selectedAmbulanceId,
+    activeClinicAccountId,
+    activeAmbulanceAccountId,
     familyPacks,
     b2bAllies,
     prescriptions,
@@ -704,8 +776,36 @@ export function PlatformProvider({ children }) {
         })
       );
 
+      const target = subscriptionPayments.find((p) => p.id === paymentId);
+
       if (action === 'pause') {
-        const target = subscriptionPayments.find((p) => p.id === paymentId);
+        if (target?.entityType === 'clinic') {
+          setClinics((prev) =>
+            prev.map((c) =>
+              c.id === target.entityId
+                ? { ...c, subscription_status: 'expired', is_active: false }
+                : c
+            )
+          );
+          showToast('Clínica pausada automáticamente por suscripción vencida');
+          return;
+        }
+        if (target?.entityType === 'ambulance') {
+          setAmbulances((prev) =>
+            prev.map((a) =>
+              a.id === target.entityId
+                ? {
+                    ...a,
+                    subscription_status: 'expired',
+                    is_available_now: false,
+                    is_active: false,
+                  }
+                : a
+            )
+          );
+          showToast('Ambulancia pausada automáticamente por suscripción vencida');
+          return;
+        }
         if (target) {
           setDoctors((prev) =>
             prev.map((d) =>
@@ -715,6 +815,23 @@ export function PlatformProvider({ children }) {
         }
         showToast('Perfil vencido bajado automáticamente al Plan Inicio gratuito');
       } else if (action === 'validate') {
+        if (target?.entityType === 'clinic') {
+          setClinics((prev) =>
+            prev.map((c) =>
+              c.id === target.entityId
+                ? { ...c, subscription_status: 'active', is_active: true }
+                : c
+            )
+          );
+        } else if (target?.entityType === 'ambulance') {
+          setAmbulances((prev) =>
+            prev.map((a) =>
+              a.id === target.entityId
+                ? { ...a, subscription_status: 'active', is_active: true }
+                : a
+            )
+          );
+        }
         showToast('Pago QR validado · Membresía anual activa');
       } else {
         showToast('Recordatorio de renovación enviado por WhatsApp');
@@ -854,6 +971,596 @@ export function PlatformProvider({ children }) {
     [showToast]
   );
 
+  // =========================================================================
+  // MÓDULOS ADITIVOS: CLÍNICAS PRIVADAS + AMBULANCIAS PRIVADAS
+  // =========================================================================
+
+  // Sincronización limpia con rutas SPA (/clinicas, /ambulancias, /panel-clinica, /panel-ambulancia)
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const applyLocationPath = () => {
+      const path = window.location.pathname.toLowerCase();
+      if (path.startsWith('/clinicas/')) {
+        const slug = window.location.pathname.split('/')[2];
+        if (slug) setSelectedClinicId(slug);
+        setActiveModule('patient');
+        setPatientScreen('clinic-profile');
+      } else if (path === '/clinicas') {
+        setActiveModule('patient');
+        setPatientScreen('clinics');
+      } else if (path.startsWith('/ambulancias/')) {
+        const slug = window.location.pathname.split('/')[2];
+        if (slug) setSelectedAmbulanceId(slug);
+        setActiveModule('patient');
+        setPatientScreen('ambulance-profile');
+      } else if (path === '/ambulancias') {
+        setActiveModule('patient');
+        setPatientScreen('ambulances');
+      } else if (path === '/panel-clinica') {
+        setActiveModule('clinic');
+      } else if (path === '/panel-ambulancia') {
+        setActiveModule('ambulance');
+      } else if (path === '/panel-medico') {
+        setActiveModule('doctor');
+      } else if (path === '/unirse') {
+        setActiveModule('partner-select');
+      } else if (path === '/admin') {
+        setActiveModule('admin');
+      }
+    };
+    applyLocationPath();
+    window.addEventListener('popstate', applyLocationPath);
+    return () => window.removeEventListener('popstate', applyLocationPath);
+  }, []);
+
+  const pushRouteSilently = useCallback((path) => {
+    if (typeof window !== 'undefined' && window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+  }, []);
+
+  const recordContactEvent = useCallback(
+    ({ entityType, entityId, actionType, zone }) => {
+      const evt = buildContactEventRecord({
+        entityType,
+        entityId,
+        actionType,
+        userId: currentUser?.id || null,
+        zone: zone || activeZone,
+      });
+      setContactEvents((prev) => [evt, ...prev]);
+      return evt;
+    },
+    [currentUser, activeZone]
+  );
+
+  const openClinicsDirectory = useCallback(() => {
+    setActiveModule('patient');
+    setPatientScreen('clinics');
+    pushRouteSilently('/clinicas');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [pushRouteSilently]);
+
+  const openClinicProfile = useCallback(
+    (clinicId) => {
+      setSelectedClinicId(clinicId);
+      setActiveModule('patient');
+      setPatientScreen('clinic-profile');
+      pushRouteSilently(`/clinicas/${clinicId}`);
+      recordContactEvent({
+        entityType: 'clinic',
+        entityId: clinicId,
+        actionType: 'profile_view',
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [pushRouteSilently, recordContactEvent]
+  );
+
+  const openAmbulancesDirectory = useCallback(() => {
+    setActiveModule('patient');
+    setPatientScreen('ambulances');
+    pushRouteSilently('/ambulancias');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [pushRouteSilently]);
+
+  const openAmbulanceProfile = useCallback(
+    (ambulanceId) => {
+      setSelectedAmbulanceId(ambulanceId);
+      setActiveModule('patient');
+      setPatientScreen('ambulance-profile');
+      pushRouteSilently(`/ambulancias/${ambulanceId}`);
+      recordContactEvent({
+        entityType: 'ambulance',
+        entityId: ambulanceId,
+        actionType: 'profile_view',
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [pushRouteSilently, recordContactEvent]
+  );
+
+  const openPartnerSelector = useCallback(() => {
+    setActiveModule('partner-select');
+    pushRouteSilently('/unirse');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [pushRouteSilently]);
+
+  // Ejecución protegida con Modal Breve de 1 Toque (solo antes del primer contacto en sesión/usuario)
+  const runWithEntityLegalDisclaimer = useCallback(
+    ({ entityType, entityName, actionLabel, executeNow }) => {
+      if (entityDisclaimerAccepted) {
+        executeNow();
+        return;
+      }
+      setEntityLegalModal({
+        entityType,
+        entityName,
+        actionLabel,
+        onAcceptAndContinue: () => {
+          setEntityDisclaimerAccepted(true);
+          setEntityLegalModal(null);
+          executeNow();
+        },
+      });
+    },
+    [entityDisclaimerAccepted]
+  );
+
+  // Contacto WhatsApp Recepción de Clínica o Traslado Programado de Ambulancia
+  const initiateEntityWhatsApp = useCallback(
+    ({ entityType, entityId, entityName, whatsappNumber, zone, customMessage }) => {
+      const targetZone =
+        zone && zone !== 'Todas las zonas'
+          ? zone
+          : activeZone !== 'Todas las zonas'
+            ? activeZone
+            : activeCity.name;
+
+      const msg =
+        customMessage ||
+        (entityType === 'clinic'
+          ? `Hola ${entityName}, les escribo desde Adomi. Quisiera consultar sobre servicios/estudios en ${targetZone}.`
+          : `Hola ${entityName}, les escribo desde Adomi. Necesito coordinar un traslado programado en la zona ${targetZone}.`);
+
+      const cleanPhone = (whatsappNumber || PLATFORM_WHATSAPP_NUMBER).replace(/[^\d]/g, '');
+      const digits = cleanPhone.startsWith('591') ? cleanPhone : `591${cleanPhone}`;
+      const waUrl = `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+
+      runWithEntityLegalDisclaimer({
+        entityType,
+        entityName,
+        actionLabel: 'Continuar a WhatsApp',
+        executeNow: () => {
+          recordContactEvent({
+            entityType,
+            entityId,
+            actionType: 'whatsapp_click',
+            zone: targetZone,
+          });
+          showToast(`Contacto registrado hacia ${entityName} · Abriendo WhatsApp`);
+          window.open(waUrl, '_blank', 'noopener,noreferrer');
+        },
+      });
+    },
+    [activeZone, activeCity, runWithEntityLegalDisclaimer, recordContactEvent, showToast]
+  );
+
+  // Llamada Telefónica Directa en 1 toque (Ambulancias de urgencia o Recepción de Clínica)
+  const triggerEntityDirectCall = useCallback(
+    ({ entityType, entityId, entityName, phoneNumber, zone, bypassModalForUrgency = false }) => {
+      const targetZone =
+        zone && zone !== 'Todas las zonas' ? zone : activeCity.name;
+      const cleanTel = (phoneNumber || '76264631').replace(/[^\d+]/g, '');
+
+      const dialAction = () => {
+        recordContactEvent({
+          entityType,
+          entityId,
+          actionType: 'phone_call_click',
+          zone: targetZone,
+        });
+        showToast(`Llamada directa registrada: ${entityName} (${cleanTel})`);
+        if (typeof window !== 'undefined') {
+          window.location.href = `tel:${cleanTel}`;
+        }
+      };
+
+      if (bypassModalForUrgency || entityDisclaimerAccepted) {
+        dialAction();
+      } else {
+        runWithEntityLegalDisclaimer({
+          entityType,
+          entityName,
+          actionLabel: `Llamar Ahora (${cleanTel})`,
+          executeNow: dialAction,
+        });
+      }
+    },
+    [activeCity, entityDisclaimerAccepted, runWithEntityLegalDisclaimer, recordContactEvent, showToast]
+  );
+
+  // Abrir Google Maps registrando maps_click
+  const openClinicGoogleMaps = useCallback(
+    (clinic) => {
+      recordContactEvent({
+        entityType: 'clinic',
+        entityId: clinic.id,
+        actionType: 'maps_click',
+        zone: clinic.zone,
+      });
+      const url =
+        clinic.google_maps_url ||
+        `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+          `${clinic.address}, ${clinic.city}`
+        )}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    },
+    [recordContactEvent]
+  );
+
+  // Vínculo Clínica <-> Médicos con regla estricta de max_doctors_allowed
+  const linkDoctorToClinic = useCallback(
+    (clinicId, doctorId, roleLabel = 'Especialista de Planta') => {
+      const clinic = clinics.find((c) => c.id === clinicId);
+      const check = validateClinicDoctorCapacity({
+        clinic,
+        clinicDoctors,
+        doctorId,
+      });
+
+      if (!check.ok) {
+        showToast(check.error);
+        return check;
+      }
+
+      setClinicDoctors((prev) => {
+        const existingIdx = prev.findIndex(
+          (cd) => cd.clinic_id === clinicId && cd.doctor_id === doctorId
+        );
+        if (existingIdx >= 0) {
+          return prev.map((item, idx) =>
+            idx === existingIdx
+              ? { ...item, status: 'active', role_label: roleLabel }
+              : item
+          );
+        }
+        return [
+          ...prev,
+          {
+            id: `cd-${Date.now()}`,
+            clinic_id: clinicId,
+            doctor_id: doctorId,
+            role_label: roleLabel,
+            status: 'active',
+            created_at: new Date().toISOString(),
+          },
+        ];
+      });
+
+      showToast('Especialista vinculado exitosamente al equipo de la clínica');
+      return { ok: true };
+    },
+    [clinics, clinicDoctors, showToast]
+  );
+
+  const unlinkDoctorFromClinic = useCallback(
+    (clinicId, doctorId) => {
+      setClinicDoctors((prev) =>
+        prev.map((cd) =>
+          cd.clinic_id === clinicId && cd.doctor_id === doctorId
+            ? { ...cd, status: 'removed' }
+            : cd
+        )
+      );
+      showToast('Especialista desvinculado del cupo activo');
+    },
+    [showToast]
+  );
+
+  // Onboarding y actualización de Clínicas
+  const registerNewClinicOnboarding = useCallback(
+    (payload) => {
+      const plan =
+        entityPlans.find((p) => p.id === payload.subscription_plan_id) ||
+        entityPlans.find((p) => p.target_role === 'clinic') ||
+        INITIAL_ENTITY_PLANS[0];
+      const auditStamp = createElectronicContractAuditStamp();
+      const id = `clinica-${Date.now()}`;
+
+      const created = {
+        id,
+        owner_user_id: currentUser?.id || `usr-clinic-${Date.now()}`,
+        name: payload.name,
+        clinic_type: payload.clinic_type || 'Policlínico',
+        logo_url: payload.logo_url || '/images/adomi-logo.jpg',
+        gallery_urls: payload.gallery_urls || ['/images/clinica-consultorio.jpg'],
+        description:
+          payload.description ||
+          'Centro médico privado con especialistas verificados y atención integral.',
+        countryId: activeCountryId,
+        country: activeCountry.country,
+        cityId: activeCityId,
+        city: activeCity.name,
+        zone: payload.zone || activeCity.zones[0] || 'Centro',
+        address: payload.address || `Av. Principal, ${activeCity.name}`,
+        latitude: -17.375,
+        longitude: -66.156,
+        google_maps_url: payload.google_maps_url || '',
+        whatsapp_reception: payload.whatsapp_reception || PLATFORM_WHATSAPP_NUMBER,
+        phone_reception: payload.phone_reception || '76264631',
+        opening_hours: {
+          weekdays: payload.hoursWeekdays || 'Lun a Vie · 07:30 – 20:30',
+          saturday: payload.hoursSaturday || 'Sábados · 08:00 – 14:00',
+          sunday: payload.is_24h ? 'Guardia 24 horas' : 'Atención previa cita',
+          isOpenNow: true,
+        },
+        is_24h: Boolean(payload.is_24h),
+        has_emergency_room: Boolean(payload.has_emergency_room),
+        offers_home_care: Boolean(payload.offers_home_care),
+        services_offered:
+          payload.services_offered?.length > 0
+            ? payload.services_offered
+            : ['Laboratorio', 'Ecografía'],
+        verification_status: 'pending',
+        health_license_doc_url:
+          payload.health_license_doc_url || 'Habilitación SEDES adjunta (En auditoría)',
+        legal_rep_doc_url: payload.legal_rep_doc_url || 'Representación Legal adjunta',
+        rejection_reason: '',
+        subscription_plan_id: plan.id,
+        max_doctors_allowed: Number(plan.doctor_slots_limit) || 5,
+        subscription_status: 'active',
+        subscription_expires_at: '2027-12-13',
+        contract_accepted_at: auditStamp.acceptedAt,
+        contract_signer_ip: auditStamp.clientAuditIp,
+        is_active: true,
+        created_at: auditStamp.acceptedAt,
+        updated_at: auditStamp.acceptedAt,
+      };
+
+      setClinics((prev) => [created, ...prev]);
+      setActiveClinicAccountId(id);
+      setClinicViewMode('dashboard');
+      setClinicTab('inicio');
+
+      setSubscriptionPayments((prev) => [
+        {
+          id: `PAY-CL-${Math.floor(100 + Math.random() * 900)}`,
+          entityType: 'clinic',
+          entityId: id,
+          doctorId: id,
+          doctorName: `${created.name} (Clínica)`,
+          planName: plan.name,
+          amount: plan.annual_price,
+          currency: activeCountry.currency,
+          method: activeCountry.paymentRail,
+          status: 'pending_qr',
+          daysToExpire: 365,
+          date: 'Alta Clínica · Pendiente validación QR',
+        },
+        ...prev,
+      ]);
+
+      showToast('Clínica registrada y enviada a la bandeja de verificación SEDES');
+      return created;
+    },
+    [
+      entityPlans,
+      currentUser,
+      activeCountryId,
+      activeCountry,
+      activeCityId,
+      activeCity,
+      showToast,
+    ]
+  );
+
+  const updateClinicDetails = useCallback(
+    (clinicId, patch) => {
+      setClinics((prev) =>
+        prev.map((c) =>
+          c.id === clinicId
+            ? { ...c, ...patch, updated_at: new Date().toISOString() }
+            : c
+        )
+      );
+      showToast('Datos de la clínica actualizados');
+    },
+    [showToast]
+  );
+
+  // Onboarding, Interruptor en Vivo y actualización de Ambulancias
+  const registerNewAmbulanceOnboarding = useCallback(
+    (payload) => {
+      const plan =
+        entityPlans.find((p) => p.target_role === 'ambulance') ||
+        INITIAL_ENTITY_PLANS[2];
+      const auditStamp = createElectronicContractAuditStamp();
+      const id = `amb-${Date.now()}`;
+
+      const created = {
+        id,
+        owner_user_id: currentUser?.id || `usr-amb-${Date.now()}`,
+        company_name: payload.company_name,
+        logo_url: payload.logo_url || '/images/adomi-logo.jpg',
+        vehicle_photos: payload.vehicle_photos || ['/images/red-medicos-bolivia.jpg'],
+        description:
+          payload.description ||
+          'Servicio privado de ambulancias equipadas para traslados y urgencias prehospitalarias.',
+        countryId: activeCountryId,
+        country: activeCountry.country,
+        cityId: activeCityId,
+        city: activeCity.name,
+        coverage_zones:
+          payload.coverage_zones?.length > 0
+            ? payload.coverage_zones
+            : activeCity.zones.slice(0, 4),
+        unit_types:
+          payload.unit_types?.length > 0
+            ? payload.unit_types
+            : ['Soporte Vital Básico (SVB)', 'Traslado Programado'],
+        phone_emergency_direct: payload.phone_emergency_direct || '76264631',
+        whatsapp_scheduled: payload.whatsapp_scheduled || PLATFORM_WHATSAPP_NUMBER,
+        is_available_now: true,
+        available_until: '12 h activas',
+        operates_24_7: Boolean(payload.operates_24_7),
+        base_rate_reference:
+          payload.base_rate_reference ||
+          `Traslado urbano desde ${activeCountry.currencySymbol} 250`,
+        payment_methods:
+          payload.payment_methods?.length > 0
+            ? payload.payment_methods
+            : ['Efectivo', 'QR Simple', 'Transferencia'],
+        verification_status: 'pending',
+        health_license_doc_url:
+          payload.health_license_doc_url || 'Permiso Sanitario Móvil SEDES (En revisión)',
+        rejection_reason: '',
+        subscription_plan_id: plan.id,
+        subscription_status: 'active',
+        subscription_expires_at: '2027-12-13',
+        contract_accepted_at: auditStamp.acceptedAt,
+        contract_signer_ip: auditStamp.clientAuditIp,
+        is_active: true,
+        created_at: auditStamp.acceptedAt,
+        updated_at: auditStamp.acceptedAt,
+      };
+
+      setAmbulances((prev) => [created, ...prev]);
+      setActiveAmbulanceAccountId(id);
+      setAmbulanceViewMode('dashboard');
+      setAmbulanceTab('inicio');
+
+      setSubscriptionPayments((prev) => [
+        {
+          id: `PAY-AM-${Math.floor(100 + Math.random() * 900)}`,
+          entityType: 'ambulance',
+          entityId: id,
+          doctorId: id,
+          doctorName: `${created.company_name} (Ambulancia)`,
+          planName: plan.name,
+          amount: plan.annual_price,
+          currency: activeCountry.currency,
+          method: activeCountry.paymentRail,
+          status: 'pending_qr',
+          daysToExpire: 365,
+          date: 'Alta Ambulancia · Pendiente validación QR',
+        },
+        ...prev,
+      ]);
+
+      showToast('Empresa de ambulancias registrada y enviada a auditoría sanitaria');
+      return created;
+    },
+    [
+      entityPlans,
+      currentUser,
+      activeCountryId,
+      activeCountry,
+      activeCityId,
+      activeCity,
+      showToast,
+    ]
+  );
+
+  const toggleAmbulanceLiveSwitch = useCallback(
+    (ambulanceId, isAvailable, durationLabel = '12 h') => {
+      setAmbulances((prev) =>
+        prev.map((a) =>
+          a.id === ambulanceId
+            ? {
+                ...a,
+                is_available_now: isAvailable,
+                available_until: isAvailable ? `${durationLabel} activas` : '',
+                updated_at: new Date().toISOString(),
+              }
+            : a
+        )
+      );
+      showToast(
+        isAvailable
+          ? `Unidad Disponible AHORA activada (${durationLabel}) · Posicionada #1 en tu ciudad`
+          : 'Unidad marcada como fuera de guardia inmediata'
+      );
+    },
+    [showToast]
+  );
+
+  const updateAmbulanceDetails = useCallback(
+    (ambulanceId, patch) => {
+      setAmbulances((prev) =>
+        prev.map((a) =>
+          a.id === ambulanceId
+            ? { ...a, ...patch, updated_at: new Date().toISOString() }
+            : a
+        )
+      );
+      showToast('Datos de la unidad móvil actualizados');
+    },
+    [showToast]
+  );
+
+  // Acciones Admin extendidas (Auditoría Clínicas/Ambulancias y Gestor de Planes)
+  const adminVerifyEntity = useCallback(
+    ({ entityType, entityId, approved, reason = '' }) => {
+      const nextStatus = approved ? 'approved' : 'rejected';
+      if (entityType === 'clinic') {
+        setClinics((prev) =>
+          prev.map((c) =>
+            c.id === entityId
+              ? { ...c, verification_status: nextStatus, rejection_reason: reason }
+              : c
+          )
+        );
+      } else if (entityType === 'ambulance') {
+        setAmbulances((prev) =>
+          prev.map((a) =>
+            a.id === entityId
+              ? { ...a, verification_status: nextStatus, rejection_reason: reason }
+              : a
+          )
+        );
+      }
+      showToast(
+        approved
+          ? 'Habilitación sanitaria aprobada · Insignia verificada activa'
+          : 'Observación enviada automáticamente al titular'
+      );
+    },
+    [showToast]
+  );
+
+  const adminSaveEntityPlan = useCallback(
+    (updatedPlan) => {
+      setEntityPlans((prev) => {
+        const exists = prev.some((p) => p.id === updatedPlan.id);
+        if (exists) {
+          return prev.map((p) => (p.id === updatedPlan.id ? { ...p, ...updatedPlan } : p));
+        }
+        return [...prev, { ...updatedPlan, id: `plan-${Date.now()}` }];
+      });
+      // Sincroniza cupo de clínicas suscritas a este plan
+      if (updatedPlan.target_role === 'clinic' && updatedPlan.doctor_slots_limit) {
+        setClinics((prev) =>
+          prev.map((c) =>
+            c.subscription_plan_id === updatedPlan.id
+              ? { ...c, max_doctors_allowed: Number(updatedPlan.doctor_slots_limit) }
+              : c
+          )
+        );
+      }
+      showToast(`Plan "${updatedPlan.name}" actualizado en Torre de Control`);
+    },
+    [showToast]
+  );
+
+  const adminUpdateLegalConfig = useCallback(
+    (patch) => {
+      setLegalConfig((prev) => ({ ...prev, ...patch }));
+      showToast('Textos legales actualizados en configuración');
+    },
+    [showToast]
+  );
+
   const value = {
     activeModule,
     setActiveModule,
@@ -896,6 +1603,17 @@ export function PlatformProvider({ children }) {
     toggleFavoriteDoctor,
     openHealthFolder,
     doctors,
+    clinics,
+    clinicDoctors,
+    ambulances,
+    entityPlans,
+    contactEvents,
+    legalConfig,
+    entityDisclaimerAccepted,
+    selectedClinicId,
+    selectedAmbulanceId,
+    activeClinicAccountId,
+    activeAmbulanceAccountId,
     familyPacks,
     b2bAllies,
     prescriptions,
@@ -935,6 +1653,41 @@ export function PlatformProvider({ children }) {
     setPharmacyOrderRx,
     toastMessage,
     showToast,
+    // Extensiones aditivas Clínicas + Ambulancias
+    clinicViewMode,
+    setClinicViewMode,
+    clinicTab,
+    setClinicTab,
+    setActiveClinicAccountId,
+    ambulanceViewMode,
+    setAmbulanceViewMode,
+    ambulanceTab,
+    setAmbulanceTab,
+    setActiveAmbulanceAccountId,
+    openClinicsDirectory,
+    openClinicProfile,
+    openAmbulancesDirectory,
+    openAmbulanceProfile,
+    openPartnerSelector,
+    recordContactEvent,
+    initiateEntityWhatsApp,
+    triggerEntityDirectCall,
+    openClinicGoogleMaps,
+    linkDoctorToClinic,
+    unlinkDoctorFromClinic,
+    registerNewClinicOnboarding,
+    updateClinicDetails,
+    registerNewAmbulanceOnboarding,
+    toggleAmbulanceLiveSwitch,
+    updateAmbulanceDetails,
+    adminVerifyEntity,
+    adminSaveEntityPlan,
+    adminUpdateLegalConfig,
+    entityLegalModal,
+    setEntityLegalModal,
+    alliedAmbulancesModalCityId,
+    setAlliedAmbulancesModalCityId,
+    pushRouteSilently,
   };
 
   return <PlatformContext.Provider value={value}>{children}</PlatformContext.Provider>;

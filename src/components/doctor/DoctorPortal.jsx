@@ -19,6 +19,7 @@ import {
   BadgeCheck,
   Sparkles,
   UserPlus,
+  Siren,
 } from 'lucide-react';
 import { usePlatform } from '../../context/usePlatform';
 import {
@@ -48,6 +49,7 @@ export function DoctorPortal() {
     upgradeDoctorPlan,
     setQrPaymentModal,
     openDoctorProfile,
+    setAlliedAmbulancesModalCityId,
     showToast,
   } = usePlatform();
 
@@ -190,6 +192,14 @@ export function DoctorPortal() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAlliedAmbulancesModalCityId(doctor.cityId)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-extrabold text-rose-700 transition hover:bg-rose-100"
+          >
+            <Siren className="h-3.5 w-3.5" />
+            <span>Ambulancias Aliadas en mi Ciudad</span>
+          </button>
           <button
             type="button"
             onClick={() => openDoctorProfile(doctor.id)}

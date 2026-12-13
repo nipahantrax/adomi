@@ -20,6 +20,7 @@ import {
   MessageCircle,
   ArrowRight,
   Users,
+  Siren,
 } from 'lucide-react';
 import { usePlatform } from '../../context/usePlatform';
 import {
@@ -56,6 +57,8 @@ export function PatientHome() {
     runGuidedSearch,
     doctors,
     openDoctorProfile,
+    openClinicsDirectory,
+    openAmbulancesDirectory,
     initiateTrackedWhatsApp,
     setFamilyPacksModalOpen,
   } = usePlatform();
@@ -115,7 +118,7 @@ export function PatientHome() {
               contactá directo por WhatsApp sin crear contraseñas.
             </p>
 
-            {/* 3 Pestañas Grandes de Modalidad (A Domicilio por defecto) */}
+            {/* 3 Modalidades de Médicos + 2 Accesos Directos Grandes: Clínicas y Ambulancias */}
             <div
               role="tablist"
               aria-label="Modalidad de atención médica"
@@ -153,6 +156,51 @@ export function PatientHome() {
                   </button>
                 );
               })}
+            </div>
+
+            {/* Accesos Grandes Adicionales: Clínicas Privadas y Ambulancias Privadas */}
+            <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={openClinicsDirectory}
+                className="flex min-h-[58px] items-center justify-between gap-3 rounded-2xl border-2 border-[#0097DB]/25 bg-[#F2F9FF] px-4 py-3 text-left transition hover:border-[#0097DB] hover:bg-[#E4F3FF]"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0097DB] text-white">
+                    <Building2 className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <span className="block text-sm font-extrabold leading-tight text-ink">
+                      Clínicas Privadas
+                    </span>
+                    <span className="block text-[11px] text-slate">
+                      Guardia 24h, Lab, Rayos X y especialistas
+                    </span>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#0097DB]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={openAmbulancesDirectory}
+                className="flex min-h-[58px] items-center justify-between gap-3 rounded-2xl border-2 border-rose-300 bg-rose-50 px-4 py-3 text-left transition hover:border-rose-600 hover:bg-rose-100/80"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white shadow-xs">
+                    <Siren className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <span className="block text-sm font-extrabold leading-tight text-rose-950">
+                      Ambulancias Privadas
+                    </span>
+                    <span className="block text-[11px] font-semibold text-rose-800">
+                      Llamada directa SVB / UTI y traslados
+                    </span>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-rose-600" />
+              </button>
             </div>
 
             {/* Formulario Guiado: Síntoma / Especialidad + Zona + Buscar */}

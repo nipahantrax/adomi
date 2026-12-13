@@ -13,6 +13,9 @@ import {
   AlertOctagon,
   BadgeCheck,
   BarChart3,
+  Ambulance,
+  FileText,
+  Save,
 } from 'lucide-react';
 import { usePlatform } from '../../context/usePlatform';
 import { PLATFORM_WHATSAPP_NUMBER } from '../../data/platformData';
@@ -20,6 +23,10 @@ import { PLATFORM_WHATSAPP_NUMBER } from '../../data/platformData';
 export function AdminControlTower() {
   const {
     doctors,
+    clinics,
+    ambulances,
+    entityPlans,
+    legalConfig,
     subscriptionPayments,
     geoCatalog,
     b2bAllies,
@@ -27,6 +34,9 @@ export function AdminControlTower() {
     supportTickets,
     whatsappLeads,
     adminVerifyDoctor,
+    adminVerifyEntity,
+    adminSaveEntityPlan,
+    adminUpdateLegalConfig,
     adminHandleSubscription,
     adminAddCityOrCountry,
     adminAddB2bAlly,
@@ -36,8 +46,35 @@ export function AdminControlTower() {
   } = usePlatform();
 
   const [section, setSection] = useState('auditoria'); // 'auditoria' | 'cobros' | 'expansion' | 'b2b' | 'soporte'
+  const [auditTab, setAuditTab] = useState('doctors'); // 'doctors' | 'clinics' | 'ambulances'
   const [inspectingDoctor, setInspectingDoctor] = useState(null);
+  const [inspectingEntity, setInspectingEntity] = useState(null); // { type: 'clinic'|'ambulance', data }
+  const [rejectionNote, setRejectionNote] = useState(
+    'Resolución sanitaria ilegible o vencida. Subir copia nítida vigente.'
+  );
   const [showCommissionReport, setShowCommissionReport] = useState(false);
+
+  // Editor de Planes por País y Rol
+  const [planTargetRole, setPlanTargetRole] = useState('clinic');
+  const [planCountryCode, setPlanCountryCode] = useState('BO');
+  const [planCurrency, setPlanCurrency] = useState('Bs');
+  const [planNameInput, setPlanNameInput] = useState('');
+  const [planPriceInput, setPlanPriceInput] = useState('3000');
+  const [planSlotsInput, setPlanSlotsInput] = useState('5');
+
+  // Textos legales editables (sincronizados con INITIAL_LEGAL_CONFIG)
+  const [emergencyTextInput, setEmergencyTextInput] = useState(
+    legalConfig?.ambulanceEmergencyBannerText || ''
+  );
+  const [disclaimerTextInput, setDisclaimerTextInput] = useState(
+    legalConfig?.entityIntermediaryModalText || ''
+  );
+  const [clinicContractInput, setClinicContractInput] = useState(
+    legalConfig?.clinicContractDeclaration || ''
+  );
+  const [ambulanceContractInput, setAmbulanceContractInput] = useState(
+    legalConfig?.ambulanceContractDeclaration || ''
+  );
 
   // Formularios rápidos Torre de Control
   const [newCountry, setNewCountry] = useState('Perú');
@@ -132,101 +169,320 @@ export function AdminControlTower() {
         </div>
       </div>
 
-      {/* 3.1 AUDITORÍA Y VERIFICACIÓN MÉDICA */}
+      {/* 3.1 AUDITORÍA Y VERIFICACIÓN MULTIPERFIL */}
       {section === 'auditoria' && (
         <section className="rounded-[2rem] border border-azure/15 bg-white p-6 shadow-[var(--shadow-card)]">
-          <h2 className="display text-xl text-ink sm:text-2xl">
-            3.1 Bandeja de Auditoría y Verificación de Matrículas
-          </h2>
-          <p className="mt-1 text-xs text-slate">
-            Validación de Matrícula Ministerio de Salud, Colegio Médico y título de
-            especialidad antes de otorgar la insignia azul.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="display text-xl text-ink sm:text-2xl">
+                3.1 Bandeja de Verificación: Médicos, Clínicas y Ambulancias
+              </h2>
+              <p className="mt-1 text-xs text-slate">
+                Revisá matrículas médicas, resoluciones SEDES y habilitaciones sanitarias
+                antes de otorgar la insignia verificada.
+              </p>
+            </div>
 
-          <div className="mt-5 space-y-3">
-            {doctors.map((doc) => (
-              <div
-                key={doc.id}
-                className="flex flex-col justify-between gap-4 rounded-2xl border border-ink/10 bg-[#F8FAFF] p-4 md:flex-row md:items-center"
-              >
-                <div className="flex items-center gap-3.5">
-                  <img
-                    src={doc.photo}
-                    alt={doc.name}
-                    className="h-14 w-14 rounded-2xl object-cover"
-                  />
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-extrabold text-ink">{doc.name}</h3>
-                      {doc.verified ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF4FF] px-2.5 py-0.5 text-[11px] font-bold text-azure">
-                          <BadgeCheck className="h-3.5 w-3.5" />
-                          Aprobado
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900">
-                          Pendiente de auditoría
-                        </span>
-                      )}
-                      {doc.suspended && (
-                        <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-extrabold text-rose-800">
-                          Suspendido
-                        </span>
-                      )}
+            <div className="flex flex-wrap gap-2">
+              {[
+                {
+                  id: 'doctors',
+                  label: `Médicos (${doctors.length})`,
+                  pending: doctors.filter((d) => !d.verified).length,
+                },
+                {
+                  id: 'clinics',
+                  label: `Clínicas (${clinics.length})`,
+                  pending: clinics.filter((c) => c.verification_status === 'pending').length,
+                },
+                {
+                  id: 'ambulances',
+                  label: `Ambulancias (${ambulances.length})`,
+                  pending: ambulances.filter((a) => a.verification_status === 'pending').length,
+                },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setAuditTab(t.id)}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold transition ${
+                    auditTab === t.id
+                      ? 'bg-azure text-white'
+                      : 'border border-ink/15 bg-[#F8FAFF] text-ink hover:bg-baby/30'
+                  }`}
+                >
+                  <span>{t.label}</span>
+                  {t.pending > 0 && (
+                    <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-ink">
+                      {t.pending}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {auditTab === 'doctors' && (
+            <div className="mt-5 space-y-3">
+              {doctors.map((doc) => (
+                <div
+                  key={doc.id}
+                  className="flex flex-col justify-between gap-4 rounded-2xl border border-ink/10 bg-[#F8FAFF] p-4 md:flex-row md:items-center"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <img
+                      src={doc.photo}
+                      alt={doc.name}
+                      className="h-14 w-14 rounded-2xl object-cover"
+                    />
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-extrabold text-ink">{doc.name}</h3>
+                        {doc.verified ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF4FF] px-2.5 py-0.5 text-[11px] font-bold text-azure">
+                            <BadgeCheck className="h-3.5 w-3.5" />
+                            Aprobado
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900">
+                            Pendiente de auditoría
+                          </span>
+                        )}
+                        {doc.suspended && (
+                          <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-extrabold text-rose-800">
+                            Suspendido
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs font-bold text-azure">
+                        {doc.specialty} · {doc.licenseNumber}
+                      </p>
+                      <p className="text-xs text-slate">
+                        Zonas: {doc.zones.join(', ')}
+                      </p>
                     </div>
-                    <p className="text-xs font-bold text-azure">
-                      {doc.specialty} · {doc.licenseNumber}
-                    </p>
-                    <p className="text-xs text-slate">
-                      Zonas: {doc.zones.join(', ')}
-                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setInspectingDoctor(doc)}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-ink/15 bg-white px-3.5 py-2 text-xs font-bold text-ink"
+                    >
+                      <Eye className="h-3.5 w-3.5 text-azure" />
+                      <span>Revisar Credenciales</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => adminVerifyDoctor(doc.id, true)}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-emerald-700"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>Aprobar y Otorgar Insignia</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        adminVerifyDoctor(
+                          doc.id,
+                          false,
+                          'Foto de matrícula borrosa o requiere sello vigente'
+                        );
+                        window.open(
+                          `https://wa.me/${PLATFORM_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+                            `Hola ${doc.name}, desde Auditoría Adomi te solicitamos reenviar una foto más nítida de tu Matrícula Profesional (${doc.licenseNumber}) para activar tu insignia azul.`
+                          )}`,
+                          '_blank',
+                          'noopener,noreferrer'
+                        );
+                      }}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      <span>Solicitar Corrección</span>
+                    </button>
                   </div>
                 </div>
+              ))}
+            </div>
+          )}
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setInspectingDoctor(doc)}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-ink/15 bg-white px-3.5 py-2 text-xs font-bold text-ink"
-                  >
-                    <Eye className="h-3.5 w-3.5 text-azure" />
-                    <span>Revisar Credenciales</span>
-                  </button>
+          {auditTab === 'clinics' && (
+            <div className="mt-5 space-y-3">
+              {clinics.map((cl) => (
+                <div
+                  key={cl.id}
+                  className="flex flex-col justify-between gap-4 rounded-2xl border border-ink/10 bg-[#F8FAFF] p-4 md:flex-row md:items-center"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <img
+                      src={cl.logo_url}
+                      alt={cl.name}
+                      className="h-14 w-14 rounded-2xl border border-ink/10 bg-white object-cover"
+                    />
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-extrabold text-ink">{cl.name}</h3>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                            cl.verification_status === 'approved'
+                              ? 'bg-[#EEF4FF] text-azure'
+                              : cl.verification_status === 'rejected'
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-amber-100 text-amber-900'
+                          }`}
+                        >
+                          <Building className="h-3 w-3" />
+                          {cl.verification_status === 'approved'
+                            ? 'Centro Verificado'
+                            : cl.verification_status === 'rejected'
+                              ? 'Observada'
+                              : 'Pendiente SEDES'}
+                        </span>
+                      </div>
+                      <p className="text-xs font-bold text-azure">
+                        {cl.clinic_type} · {cl.city} · Zona {cl.zone} · Hasta {cl.max_doctors_allowed} médicos
+                      </p>
+                      <p className="text-xs text-slate">
+                        Doc SEDES: {cl.health_license_doc_url || 'Adjunto'}
+                      </p>
+                    </div>
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => adminVerifyDoctor(doc.id, true)}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-emerald-700"
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    <span>Aprobar y Otorgar Insignia</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      adminVerifyDoctor(
-                        doc.id,
-                        false,
-                        'Foto de matrícula borrosa o requiere sello vigente'
-                      );
-                      window.open(
-                        `https://wa.me/${PLATFORM_WHATSAPP_NUMBER}?text=${encodeURIComponent(
-                          `Hola ${doc.name}, desde Auditoría Adomi te solicitamos reenviar una foto más nítida de tu Matrícula Profesional (${doc.licenseNumber}) para activar tu insignia azul.`
-                        )}`,
-                        '_blank',
-                        'noopener,noreferrer'
-                      );
-                    }}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700"
-                  >
-                    <XCircle className="h-3.5 w-3.5" />
-                    <span>Solicitar Corrección</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setInspectingEntity({ type: 'clinic', data: cl })}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-ink/15 bg-white px-3.5 py-2 text-xs font-bold text-ink"
+                    >
+                      <Eye className="h-3.5 w-3.5 text-azure" />
+                      <span>Ver Habilitación SEDES</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        adminVerifyEntity({
+                          entityType: 'clinic',
+                          entityId: cl.id,
+                          approved: true,
+                        })
+                      }
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-emerald-700"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>Aprobar Centro</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        adminVerifyEntity({
+                          entityType: 'clinic',
+                          entityId: cl.id,
+                          approved: false,
+                          reason: rejectionNote,
+                        })
+                      }
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      <span>Rechazar</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
+
+          {auditTab === 'ambulances' && (
+            <div className="mt-5 space-y-3">
+              {ambulances.map((amb) => (
+                <div
+                  key={amb.id}
+                  className="flex flex-col justify-between gap-4 rounded-2xl border border-ink/10 bg-[#F8FAFF] p-4 md:flex-row md:items-center"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <img
+                      src={amb.logo_url}
+                      alt={amb.company_name}
+                      className="h-14 w-14 rounded-2xl border border-ink/10 bg-white object-cover"
+                    />
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-base font-extrabold text-ink">
+                          {amb.company_name}
+                        </h3>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                            amb.verification_status === 'approved'
+                              ? 'bg-[#EEF4FF] text-azure'
+                              : amb.verification_status === 'rejected'
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-amber-100 text-amber-900'
+                          }`}
+                        >
+                          <Ambulance className="h-3 w-3" />
+                          {amb.verification_status === 'approved'
+                            ? 'Habilitación Verificada'
+                            : amb.verification_status === 'rejected'
+                              ? 'Observada'
+                              : 'Pendiente Auditoría'}
+                        </span>
+                      </div>
+                      <p className="text-xs font-bold text-azure">
+                        {amb.city} · Tel: {amb.phone_emergency_direct} ·{' '}
+                        {amb.unit_types.join(', ')}
+                      </p>
+                      <p className="text-xs text-slate">
+                        Resolución: {amb.health_license_doc_url || 'Adjunta'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setInspectingEntity({ type: 'ambulance', data: amb })}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-ink/15 bg-white px-3.5 py-2 text-xs font-bold text-ink"
+                    >
+                      <Eye className="h-3.5 w-3.5 text-azure" />
+                      <span>Revisar Permiso</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        adminVerifyEntity({
+                          entityType: 'ambulance',
+                          entityId: amb.id,
+                          approved: true,
+                        })
+                      }
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-emerald-700"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>Aprobar Unidad</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        adminVerifyEntity({
+                          entityType: 'ambulance',
+                          entityId: amb.id,
+                          approved: false,
+                          reason: rejectionNote,
+                        })
+                      }
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      <span>Rechazar</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
 
@@ -446,6 +702,201 @@ export function AdminControlTower() {
               >
                 <Plus className="h-4 w-4" />
                 <span>Agregar Ciudad / País al Sistema</span>
+              </button>
+            </div>
+          </section>
+
+          {/* Gestor de Planes por País y Rol (Clínicas y Ambulancias) */}
+          <section className="rounded-[2rem] border border-azure/15 bg-white p-6 shadow-[var(--shadow-card)] lg:col-span-7">
+            <h2 className="display text-xl text-ink">
+              Gestor de Planes y Cupos (Clínicas, Ambulancias y Médicos)
+            </h2>
+            <p className="mt-1 text-xs text-slate">
+              Ajustá precios anuales y límites de médicos vinculados por país sin tocar
+              código.
+            </p>
+            <div className="mt-4 space-y-2.5">
+              {entityPlans.map((plan) => (
+                <div
+                  key={plan.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ink/10 bg-[#F8FAFF] p-3.5"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-azure ring-1 ring-azure/20">
+                        {plan.target_role === 'clinic'
+                          ? 'Clínica'
+                          : plan.target_role === 'ambulance'
+                            ? 'Ambulancia'
+                            : 'Médico'}{' '}
+                        · {plan.country_code}
+                      </span>
+                      <p className="text-sm font-extrabold text-ink">{plan.name}</p>
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate">
+                      Cupos de médicos:{' '}
+                      {plan.doctor_slots_limit != null
+                        ? `${plan.doctor_slots_limit} médicos`
+                        : 'Individual / Unidad móvil'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-extrabold text-ink tabular-nums">
+                      {plan.currency} {plan.annual_price}/año
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        adminSaveEntityPlan({
+                          ...plan,
+                          annual_price: plan.annual_price + 250,
+                        })
+                      }
+                      className="rounded-full border border-azure/25 bg-white px-2.5 py-1 text-[11px] font-bold text-azure hover:bg-baby/20"
+                    >
+                      +250 {plan.currency}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4 grid gap-2.5 rounded-2xl border border-ink/10 bg-[#F8FAFF] p-4 sm:grid-cols-3">
+              <select
+                value={planTargetRole}
+                onChange={(e) => setPlanTargetRole(e.target.value)}
+                className="min-h-[40px] rounded-xl border border-ink/15 bg-white px-3 text-xs font-bold"
+              >
+                <option value="clinic">Rol: Clínica</option>
+                <option value="ambulance">Rol: Ambulancia</option>
+                <option value="doctor">Rol: Médico</option>
+              </select>
+              <input
+                type="text"
+                value={planCountryCode}
+                onChange={(e) => setPlanCountryCode(e.target.value)}
+                placeholder="País (BO, PE, CL)"
+                className="min-h-[40px] rounded-xl border border-ink/15 bg-white px-3 text-xs"
+              />
+              <input
+                type="text"
+                value={planCurrency}
+                onChange={(e) => setPlanCurrency(e.target.value)}
+                placeholder="Moneda (Bs, USD)"
+                className="min-h-[40px] rounded-xl border border-ink/15 bg-white px-3 text-xs"
+              />
+              <input
+                type="text"
+                value={planNameInput}
+                onChange={(e) => setPlanNameInput(e.target.value)}
+                placeholder="Nombre del plan (ej. Plan Red Regional)"
+                className="min-h-[40px] rounded-xl border border-ink/15 bg-white px-3 text-xs sm:col-span-2"
+              />
+              <input
+                type="number"
+                value={planPriceInput}
+                onChange={(e) => setPlanPriceInput(e.target.value)}
+                placeholder="Precio anual"
+                className="min-h-[40px] rounded-xl border border-ink/15 bg-white px-3 text-xs tabular-nums"
+              />
+              <input
+                type="number"
+                value={planSlotsInput}
+                onChange={(e) => setPlanSlotsInput(e.target.value)}
+                placeholder="Cupo médicos"
+                className="min-h-[40px] rounded-xl border border-ink/15 bg-white px-3 text-xs tabular-nums"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!planNameInput.trim()) return;
+                  adminSaveEntityPlan({
+                    target_role: planTargetRole,
+                    country_code: planCountryCode.toUpperCase(),
+                    currency: planCurrency,
+                    name: planNameInput.trim(),
+                    annual_price: Number(planPriceInput) || 2000,
+                    doctor_slots_limit:
+                      planTargetRole === 'clinic' ? Number(planSlotsInput) || 5 : null,
+                  });
+                  setPlanNameInput('');
+                }}
+                className="btn-app-blue flex min-h-[40px] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-extrabold text-white sm:col-span-2"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Guardar / Crear Plan Local</span>
+              </button>
+            </div>
+          </section>
+
+          {/* Textos Legales Editables */}
+          <section className="rounded-[2rem] border border-azure/15 bg-white p-6 shadow-[var(--shadow-card)] lg:col-span-5">
+            <h2 className="display flex items-center gap-2 text-xl text-ink">
+              <FileText className="h-5 w-5 text-azure" />
+              <span>Cláusulas Legales Editables</span>
+            </h2>
+            <p className="mt-1 text-xs text-slate">
+              Editable para validación jurídica final por país sin modificar código.
+            </p>
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-ink">
+                  Banner Permanente Ambulancias
+                </label>
+                <textarea
+                  rows={2}
+                  value={emergencyTextInput}
+                  onChange={(e) => setEmergencyTextInput(e.target.value)}
+                  className="w-full rounded-xl border border-ink/15 p-2.5 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-ink">
+                  Deslinde Paciente 1-Toque (Clínicas y Ambulancias)
+                </label>
+                <textarea
+                  rows={3}
+                  value={disclaimerTextInput}
+                  onChange={(e) => setDisclaimerTextInput(e.target.value)}
+                  className="w-full rounded-xl border border-ink/15 p-2.5 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-ink">
+                  Contrato Electrónico Paso 3 · Clínicas
+                </label>
+                <textarea
+                  rows={2}
+                  value={clinicContractInput}
+                  onChange={(e) => setClinicContractInput(e.target.value)}
+                  className="w-full rounded-xl border border-ink/15 p-2.5 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-ink">
+                  Contrato Electrónico Paso 3 · Ambulancias
+                </label>
+                <textarea
+                  rows={2}
+                  value={ambulanceContractInput}
+                  onChange={(e) => setAmbulanceContractInput(e.target.value)}
+                  className="w-full rounded-xl border border-ink/15 p-2.5 text-xs"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  adminUpdateLegalConfig({
+                    ambulanceEmergencyBannerText: emergencyTextInput,
+                    entityIntermediaryModalText: disclaimerTextInput,
+                    clinicContractDeclaration: clinicContractInput,
+                    ambulanceContractDeclaration: ambulanceContractInput,
+                  })
+                }
+                className="btn-app-blue flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-4 text-xs font-extrabold text-white"
+              >
+                <Save className="h-4 w-4" />
+                <span>Guardar Textos Legales</span>
               </button>
             </div>
           </section>
@@ -743,6 +1194,102 @@ export function AdminControlTower() {
                 className="btn-app-blue flex-1 rounded-full py-2.5 text-xs font-extrabold text-white"
               >
                 Aprobar Matrícula
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de inspección de Habilitación Sanitaria (Clínica / Ambulancia) */}
+      {inspectingEntity && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
+            <h3 className="text-lg font-extrabold text-ink">
+              Auditoría Sanitaria ·{' '}
+              {inspectingEntity.type === 'clinic'
+                ? inspectingEntity.data.name
+                : inspectingEntity.data.company_name}
+            </h3>
+            <div className="mt-3 space-y-2 rounded-2xl bg-[#F8FAFF] p-4 text-xs text-ink">
+              <p>
+                <strong>Tipo:</strong>{' '}
+                {inspectingEntity.type === 'clinic'
+                  ? inspectingEntity.data.clinic_type
+                  : inspectingEntity.data.unit_types.join(' · ')}
+              </p>
+              <p>
+                <strong>Ciudad / Cobertura:</strong> {inspectingEntity.data.city}{' '}
+                {inspectingEntity.type === 'clinic'
+                  ? `· Zona ${inspectingEntity.data.zone}`
+                  : `· ${inspectingEntity.data.coverage_zones.join(', ')}`}
+              </p>
+              <p>
+                <strong>Documento Sanitario (SEDES / Habilitación):</strong>{' '}
+                <span className="font-bold text-azure">
+                  {inspectingEntity.data.health_license_doc_url}
+                </span>
+              </p>
+              {inspectingEntity.data.legal_rep_doc_url && (
+                <p>
+                  <strong>Respaldo Representación Legal:</strong>{' '}
+                  {inspectingEntity.data.legal_rep_doc_url}
+                </p>
+              )}
+              {inspectingEntity.data.contract_audit && (
+                <p className="text-[11px] text-slate">
+                  <strong>Sello Contrato Electrónico:</strong>{' '}
+                  {inspectingEntity.data.contract_audit.accepted_at} · IP{' '}
+                  {inspectingEntity.data.contract_audit.ip_address}
+                </p>
+              )}
+              <div className="pt-2">
+                <label className="mb-1 block font-bold text-ink">
+                  Motivo en caso de rechazo / observación
+                </label>
+                <input
+                  type="text"
+                  value={rejectionNote}
+                  onChange={(e) => setRejectionNote(e.target.value)}
+                  className="min-h-[38px] w-full rounded-xl border border-ink/15 bg-white px-3 text-xs"
+                />
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setInspectingEntity(null)}
+                className="flex-1 rounded-full border border-ink/15 py-2.5 text-xs font-bold"
+              >
+                Cerrar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  adminVerifyEntity({
+                    entityType: inspectingEntity.type,
+                    entityId: inspectingEntity.data.id,
+                    approved: false,
+                    reason: rejectionNote,
+                  });
+                  setInspectingEntity(null);
+                }}
+                className="flex-1 rounded-full border border-rose-200 bg-rose-50 py-2.5 text-xs font-extrabold text-rose-700"
+              >
+                Rechazar con Motivo
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  adminVerifyEntity({
+                    entityType: inspectingEntity.type,
+                    entityId: inspectingEntity.data.id,
+                    approved: true,
+                  });
+                  setInspectingEntity(null);
+                }}
+                className="btn-app-blue flex-1 rounded-full py-2.5 text-xs font-extrabold text-white"
+              >
+                Aprobar y Verificar
               </button>
             </div>
           </div>

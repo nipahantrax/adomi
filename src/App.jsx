@@ -9,8 +9,15 @@ import { PatientHome } from './components/patient/PatientHome';
 import { SpecialistRadar } from './components/patient/SpecialistRadar';
 import { DoctorProfileView } from './components/patient/DoctorProfileView';
 import { PatientHealthFolder } from './components/patient/PatientHealthFolder';
+import { ClinicsDirectory } from './components/patient/ClinicsDirectory';
+import { AmbulancesDirectory } from './components/patient/AmbulancesDirectory';
 import { DoctorOnboardingWizard } from './components/doctor/DoctorOnboardingWizard';
 import { DoctorPortal } from './components/doctor/DoctorPortal';
+import { PartnerRoleSelector } from './components/partner/PartnerRoleSelector';
+import { ClinicOnboardingWizard } from './components/clinic/ClinicOnboardingWizard';
+import { ClinicPortal } from './components/clinic/ClinicPortal';
+import { AmbulanceOnboardingWizard } from './components/ambulance/AmbulanceOnboardingWizard';
+import { AmbulancePortal } from './components/ambulance/AmbulancePortal';
 import { AdminControlTower } from './components/admin/AdminControlTower';
 
 function MainShell() {
@@ -18,6 +25,8 @@ function MainShell() {
     activeModule,
     patientScreen,
     doctorViewMode,
+    clinicViewMode,
+    ambulanceViewMode,
     toastMessage,
   } = usePlatform();
 
@@ -37,8 +46,24 @@ function MainShell() {
             {patientScreen === 'radar' && <SpecialistRadar />}
             {patientScreen === 'profile' && <DoctorProfileView />}
             {patientScreen === 'folder' && <PatientHealthFolder />}
+            {(patientScreen === 'clinics' ||
+              patientScreen === 'clinic-profile') && (
+              <ClinicsDirectory
+                mode={patientScreen === 'clinic-profile' ? 'profile' : 'list'}
+              />
+            )}
+            {(patientScreen === 'ambulances' ||
+              patientScreen === 'ambulance-profile') && (
+              <AmbulancesDirectory
+                mode={
+                  patientScreen === 'ambulance-profile' ? 'profile' : 'list'
+                }
+              />
+            )}
           </>
         )}
+
+        {activeModule === 'partner-select' && <PartnerRoleSelector />}
 
         {activeModule === 'doctor' && (
           <>
@@ -46,6 +71,26 @@ function MainShell() {
               <DoctorOnboardingWizard />
             ) : (
               <DoctorPortal />
+            )}
+          </>
+        )}
+
+        {activeModule === 'clinic' && (
+          <>
+            {clinicViewMode === 'onboarding' ? (
+              <ClinicOnboardingWizard />
+            ) : (
+              <ClinicPortal />
+            )}
+          </>
+        )}
+
+        {activeModule === 'ambulance' && (
+          <>
+            {ambulanceViewMode === 'onboarding' ? (
+              <AmbulanceOnboardingWizard />
+            ) : (
+              <AmbulancePortal />
             )}
           </>
         )}

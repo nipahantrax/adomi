@@ -12,6 +12,8 @@ import {
   Sparkles,
   Truck,
   ExternalLink,
+  Siren,
+  PhoneCall,
 } from 'lucide-react';
 import { usePlatform } from '../../context/usePlatform';
 import { MODALITIES, PLATFORM_WHATSAPP_NUMBER } from '../../data/platformData';
@@ -44,6 +46,14 @@ export function GlobalModals() {
     pharmacyOrderRx,
     setPharmacyOrderRx,
     b2bAllies,
+    entityLegalModal,
+    setEntityLegalModal,
+    legalConfig,
+    alliedAmbulancesModalCityId,
+    setAlliedAmbulancesModalCityId,
+    ambulances,
+    triggerEntityDirectCall,
+    openAmbulancesDirectory,
     showToast,
   } = usePlatform();
 
@@ -862,6 +872,155 @@ export function GlobalModals() {
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* 8. MODAL BREVE DE 1 TOQUE — BLINDAJE LEGAL ANTES DE PRIMER CONTACTO CON CLÍNICA O AMBULANCIA */}
+      {entityLegalModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/65 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-3xl border border-azure/20 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#EEF4FF] text-azure">
+                  <ShieldCheck className="h-5 w-5" />
+                </span>
+                <div>
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-azure">
+                    Aviso de Intermediación · 1 sola vez
+                  </span>
+                  <h2 className="text-base font-extrabold text-ink">
+                    {entityLegalModal.entityName}
+                  </h2>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEntityLegalModal(null)}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F4F8FF] text-ink"
+                aria-label="Cerrar aviso legal"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="mt-4 rounded-2xl border border-azure/20 bg-[#F8FAFF] p-4 text-xs leading-relaxed text-ink">
+              {legalConfig?.entityIntermediaryModalText}
+            </p>
+
+            <button
+              type="button"
+              onClick={() => entityLegalModal.onAcceptAndContinue?.()}
+              className="btn-app-blue mt-4 flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-extrabold text-white shadow-lg"
+            >
+              <Check className="h-4 w-4" />
+              <span>Acepto y {entityLegalModal.actionLabel}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 9. MODAL CRUZADO PANEL MÉDICO: AMBULANCIAS ALIADAS EN MI CIUDAD */}
+      {alliedAmbulancesModalCityId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/65 p-4 backdrop-blur-xs">
+          <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+                  <Siren className="h-5 w-5" />
+                </span>
+                <div>
+                  <span className="text-[11px] font-extrabold uppercase text-rose-600">
+                    Derivación Rápida desde Domicilio
+                  </span>
+                  <h2 className="text-lg font-extrabold text-ink">
+                    Ambulancias Aliadas en tu Ciudad
+                  </h2>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAlliedAmbulancesModalCityId(null)}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F4F8FF] text-ink"
+                aria-label="Cerrar ambulancias aliadas"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              {ambulances
+                .filter(
+                  (a) =>
+                    a.is_active &&
+                    a.verification_status === 'approved' &&
+                    (a.cityId === alliedAmbulancesModalCityId ||
+                      !ambulances.some(
+                        (x) =>
+                          x.cityId === alliedAmbulancesModalCityId &&
+                          x.verification_status === 'approved'
+                      ))
+                )
+                .map((amb) => (
+                  <div
+                    key={amb.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/40 p-4"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {amb.is_available_now && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                            Disponible ahora
+                          </span>
+                        )}
+                        <span className="text-[10px] font-bold text-slate">
+                          {amb.city}
+                        </span>
+                      </div>
+                      <h3 className="mt-1 text-sm font-extrabold text-ink">
+                        {amb.company_name}
+                      </h3>
+                      <p className="text-xs text-slate">
+                        {amb.unit_types.slice(0, 2).join(' · ')}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-bold text-ink">
+                        {amb.base_rate_reference}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAlliedAmbulancesModalCityId(null);
+                        triggerEntityDirectCall({
+                          entityType: 'ambulance',
+                          entityId: amb.id,
+                          entityName: amb.company_name,
+                          phoneNumber: amb.phone_emergency_direct,
+                          zone: 'Derivación médica',
+                          bypassModalForUrgency: true,
+                        });
+                      }}
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-rose-600 px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-rose-700"
+                    >
+                      <PhoneCall className="h-4 w-4" />
+                      <span>Llamar ({amb.phone_emergency_direct})</span>
+                    </button>
+                  </div>
+                ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAlliedAmbulancesModalCityId(null);
+                openAmbulancesDirectory();
+              }}
+              className="mt-4 w-full rounded-full border border-azure/25 bg-[#F4F8FF] py-2.5 text-xs font-extrabold text-azure"
+            >
+              Ver directorio completo de ambulancias →
+            </button>
           </div>
         </div>
       )}

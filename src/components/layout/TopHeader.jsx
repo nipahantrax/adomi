@@ -57,12 +57,19 @@ export function TopHeader() {
     setAuthModalState,
     signOutGoogle,
     openHealthFolder,
+    openPartnerSelector,
+    pushRouteSilently,
     prescriptions,
     whatsappLeads,
     doctors,
+    clinics,
+    ambulances,
   } = usePlatform();
 
-  const pendingAuditsCount = doctors.filter((d) => d.pendingAudit).length;
+  const pendingAuditsCount =
+    doctors.filter((d) => d.pendingAudit).length +
+    clinics.filter((c) => c.verification_status === 'pending').length +
+    ambulances.filter((a) => a.verification_status === 'pending').length;
 
   return (
     <header className="sticky top-0 z-40 border-b border-azure/15 bg-white/95 shadow-[0_6px_24px_-16px_rgba(19,34,56,0.2)] backdrop-blur-xl">
@@ -75,6 +82,7 @@ export function TopHeader() {
               onClick={() => {
                 setActiveModule('patient');
                 setPatientScreen('home');
+                pushRouteSilently('/');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               className="group shrink-0 text-left"
@@ -84,14 +92,14 @@ export function TopHeader() {
             </button>
 
             {/* Selector automático / editable de ciudad */}
-            <button
+              <button
               type="button"
               onClick={() => setCityModalOpen(true)}
-              className="inline-flex min-h-[38px] min-w-0 shrink items-center gap-1 rounded-full border border-azure/20 bg-[#F2F6FF] px-2.5 py-1.5 text-[12px] font-bold text-ink transition hover:border-azure hover:bg-[#E4EDFD] sm:min-h-[40px] sm:gap-1.5 sm:px-3.5"
+              className="inline-flex min-h-[38px] shrink items-center gap-1 rounded-full border border-azure/20 bg-[#F2F6FF] px-2.5 py-1.5 text-[12px] font-bold text-ink transition hover:border-azure hover:bg-[#E4EDFD] sm:min-h-[40px] sm:gap-1.5 sm:px-3.5"
               aria-label="Cambiar ciudad o país"
             >
               <MapPin className="h-3.5 w-3.5 shrink-0 text-azure" />
-              <span className="truncate">
+              <span className="whitespace-nowrap">
                 {activeCity?.name}
               </span>
               <span className="hidden text-[11px] font-semibold text-slate md:inline">
@@ -143,12 +151,15 @@ export function TopHeader() {
           </div>
         </div>
 
-        {/* Fila 2 en móvil (carril horizontal limpio) / Derecha en desktop */}
-        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
+        {/* Fila 2 en móvil (flex-wrap limpio sin recortes) / Derecha en desktop */}
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"
-            onClick={openHealthFolder}
-            className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-bold transition ${
+            onClick={() => {
+              openHealthFolder();
+              pushRouteSilently('/carpeta');
+            }}
+            className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-bold transition sm:px-3.5 sm:text-[12px] ${
               activeModule === 'patient' && patientScreen === 'folder'
                 ? 'bg-azure text-white'
                 : 'border border-azure/15 bg-white text-ink hover:bg-[#F2F6FF]'
@@ -170,19 +181,21 @@ export function TopHeader() {
 
           <button
             type="button"
-            onClick={() => {
-              setActiveModule('doctor');
-              setDoctorViewMode('onboarding');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-bold transition ${
-              activeModule === 'doctor'
+            onClick={openPartnerSelector}
+            className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-bold transition sm:px-3.5 sm:text-[12px] ${
+              activeModule === 'partner-select' ||
+              activeModule === 'doctor' ||
+              activeModule === 'clinic' ||
+              activeModule === 'ambulance'
                 ? 'bg-ink text-white'
                 : 'border border-azure/25 bg-[#EEF4FF] text-azure hover:bg-[#DCE8FD]'
             }`}
           >
             <UserPlus className="h-4 w-4 shrink-0" />
-            <span>¿Sos médico? Uníte</span>
+            <span className="sm:hidden">Uníte</span>
+            <span className="hidden sm:inline">
+              ¿Sos médico, clínica o ambulancia? Uníte
+            </span>
           </button>
 
           {activeModule !== 'doctor' && (
@@ -191,6 +204,7 @@ export function TopHeader() {
               onClick={() => {
                 setActiveModule('doctor');
                 setDoctorViewMode('dashboard');
+                pushRouteSilently('/panel-medico');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               className="hidden min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border border-ink/12 bg-white px-3.5 py-1.5 text-[12px] font-bold text-ink-soft transition hover:border-azure hover:text-azure xl:inline-flex"
@@ -204,9 +218,10 @@ export function TopHeader() {
             type="button"
             onClick={() => {
               setActiveModule('admin');
+              pushRouteSilently('/admin');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-bold transition ${
+            className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11.5px] font-bold transition sm:px-3 sm:text-[12px] ${
               activeModule === 'admin'
                 ? 'bg-ink text-white'
                 : 'border border-ink/12 bg-white text-slate hover:border-ink/30 hover:text-ink'
