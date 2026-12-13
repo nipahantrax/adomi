@@ -60,7 +60,7 @@ export function DoctorProfileView() {
 
   const handleShareProfile = () => {
     const shareUrl =
-      typeof window !== 'undefined' ? window.location.origin : 'https://adomi.vercel.app';
+      typeof window !== 'undefined' ? window.location.origin : 'https://adomi-app.vercel.app';
     const shareText = `Te comparto el perfil verificado de ${doctor.name} (${doctor.specialty} — ${doctor.licenseNumber}) en Adomi. Atiende en ${doctor.zones.slice(0, 3).join(', ')} desde ${activeCountry.currencySymbol} ${doctor.prices.domicilio || doctor.prices.telemedicina}. Ver perfil en Adomi: ${shareUrl}`;
     const waShare = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
     window.open(waShare, '_blank', 'noopener,noreferrer');

@@ -724,13 +724,13 @@ export function DoctorPortal() {
               </p>
 
               <div className="mt-4 rounded-2xl bg-white/15 p-3 font-mono text-xs text-white">
-                {typeof window !== 'undefined' ? window.location.origin : 'https://adomi.vercel.app'}/?ref={doctor.referralCode}
+                {typeof window !== 'undefined' ? window.location.origin : 'https://adomi-app.vercel.app'}/?ref={doctor.referralCode}
               </div>
             </div>
 
             <a
               href={`https://wa.me/?text=${encodeURIComponent(
-                `Colega, te invito a sumarte a la red médica Adomi — Médicos a Domicilio para recibir pacientes a domicilio y teleconsulta directo en tu WhatsApp. Usá mi código ${doctor.referralCode} para activar 1 mes adicional gratis: ${typeof window !== 'undefined' ? window.location.origin : 'https://adomi.vercel.app'}`
+                `Colega, te invito a sumarte a la red médica Adomi — Médicos a Domicilio para recibir pacientes a domicilio y teleconsulta directo en tu WhatsApp. Usá mi código ${doctor.referralCode} para activar 1 mes adicional gratis: ${typeof window !== 'undefined' ? window.location.origin : 'https://adomi-app.vercel.app'}`
               )}`}
               target="_blank"
               rel="noreferrer"
